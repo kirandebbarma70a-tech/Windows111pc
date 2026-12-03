@@ -1,0 +1,541 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>CloudWin 11 — Mobile Compute + Cloud Storage</title>
+  <style>
+    :root {
+      --bg: #0b1020;
+      --panel: #131c31;
+      --panel-2: #1b2742;
+      --accent: #38bdf8;
+      --accent-2: #22c55e;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --danger: #ef4444;
+      --border: rgba(148, 163, 184, 0.2);
+    }
+    * { box-sizing: border-box; user-select: none; -webkit-tap-highlight-color: transparent; }
+    html, body { margin: 0; padding: 0; width: 100%; height: 100%; background: var(--bg); color: var(--text); font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; overflow: hidden; }
+    .screen { display: none; width: 100%; height: 100%; }
+    .screen.active { display: flex; }
+
+    /* Login Screen */
+    #loginScreen { align-items: center; justify-content: center; padding: 16px; overflow-y: auto; }
+    .card { width: 100%; max-width: 440px; background: var(--panel); border: 1px solid var(--border); border-radius: 16px; padding: 20px; box-shadow: 0 20px 50px rgba(0,0,0,0.45); }
+    .badge { display: inline-block; font-size: 11px; padding: 4px 10px; border-radius: 999px; background: rgba(56,189,248,0.15); color: var(--accent); margin-bottom: 8px; }
+    h1 { margin: 0 0 6px; font-size: 22px; }
+    p.sub { margin: 0 0 16px; font-size: 13px; color: var(--muted); line-height: 1.4; }
+    label { display: block; font-size: 12px; color: var(--muted); margin: 10px 0 5px; }
+    input { width: 100%; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--border); background: var(--panel-2); color: var(--text); font-size: 14px; outline: none; }
+    input:focus { border-color: var(--accent); }
+    .btn { width: 100%; margin-top: 14px; padding: 12px; border: 0; border-radius: 10px; font-weight: 600; font-size: 14px; cursor: pointer; background: var(--accent); color: #06101d; }
+    .btn:disabled { opacity: 0.55; cursor: not-allowed; }
+    .status-box { margin-top: 14px; padding: 10px 12px; border-radius: 10px; background: var(--panel-2); border: 1px solid var(--border); font-size: 12px; line-height: 1.45; }
+    .progress-wrap { margin-top: 8px; height: 7px; border-radius: 999px; background: rgba(255,255,255,0.08); overflow: hidden; display: none; }
+    .progress-bar { height: 100%; width: 0%; background: var(--accent-2); transition: width 0.2s ease; }
+
+    /* Workspace Screen */
+    #workScreen { flex-direction: column; position: relative; background: radial-gradient(circle at top left, #1d3557, #0b1020 65%); }
+    .topbar { display: flex; align-items: center; gap: 8px; padding: 6px 10px; background: rgba(11,16,32,0.88); border-bottom: 1px solid var(--border); z-index: 20; overflow-x: auto; }
+    .pill { font-size: 11px; padding: 4px 8px; border-radius: 999px; background: var(--panel-2); border: 1px solid var(--border); white-space: nowrap; }
+    .pill.ok { border-color: rgba(34,197,94,0.5); color: #86efac; }
+    .tbtn { font-size: 12px; padding: 5px 9px; border-radius: 8px; border: 1px solid var(--border); background: var(--panel-2); color: var(--text); cursor: pointer; white-space: nowrap; }
+    .tbtn.active { background: var(--accent); color: #06101d; border-color: transparent; font-weight: 600; }
+    .tbtn.danger { background: rgba(239,68,68,0.2); border-color: rgba(239,68,68,0.5); color: #fca5a5; }
+
+    .desktop { position: relative; flex: 1; overflow: hidden; touch-action: none; }
+    .icons { position: absolute; top: 12px; left: 12px; display: grid; grid-template-columns: repeat(2, 78px); gap: 10px; z-index: 5; }
+    .icon-tile { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 8px 4px; border-radius: 10px; background: rgba(19,28,49,0.72); border: 1px solid var(--border); cursor: pointer; font-size: 11px; text-align: center; }
+    .icon-badge { width: 32px; height: 32px; border-radius: 8px; display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 13px; background: var(--panel-2); }
+
+    .win-layer { position: absolute; inset: 10px 10px 48px 180px; display: flex; flex-direction: column; gap: 8px; z-index: 6; pointer-events: none; }
+    .win { pointer-events: auto; background: rgba(19,28,49,0.95); border: 1px solid var(--border); border-radius: 12px; overflow: hidden; display: flex; flex-direction: column; flex: 1; min-height: 140px; }
+    .win-head { display: flex; align-items: center; justify-content: space-between; padding: 6px 10px; background: var(--panel-2); font-size: 12px; font-weight: 600; }
+    .win-body { flex: 1; padding: 10px; overflow: auto; font-size: 12px; line-height: 1.5; }
+    .win-body iframe { width: 100%; height: 100%; min-height: 220px; border: 0; border-radius: 8px; background: #000; }
+    .yt-bar { display: flex; gap: 6px; margin-bottom: 8px; }
+    .yt-bar input { margin: 0; padding: 6px 10px; font-size: 12px; }
+    .yt-bar button { padding: 6px 10px; border-radius: 8px; border: 0; background: var(--accent); color: #06101d; font-weight: 600; cursor: pointer; font-size: 12px; }
+
+    #cursor { position: fixed; width: 16px; height: 16px; border-radius: 50%; border: 2px solid var(--accent); background: rgba(56,189,248,0.28); transform: translate(-50%, -50%); pointer-events: none; z-index: 50; }
+
+    /* Gamepad Overlay */
+    .pad-layer { position: absolute; inset: 0; pointer-events: none; z-index: 25; display: none; }
+    .pad-layer.show { display: block; }
+    .stick-zone { position: absolute; left: 18px; bottom: 56px; width: 110px; height: 110px; border-radius: 50%; background: rgba(19,28,49,0.75); border: 1px solid var(--border); pointer-events: auto; touch-action: none; }
+    .stick-knob { position: absolute; left: 50%; top: 50%; width: 42px; height: 42px; border-radius: 50%; background: var(--accent); transform: translate(-50%, -50%); }
+    .action-btns { position: absolute; right: 16px; bottom: 56px; display: grid; grid-template-columns: repeat(2, 58px); gap: 8px; pointer-events: auto; }
+    .gbtn { padding: 10px 6px; border-radius: 10px; border: 1px solid var(--border); background: rgba(19,28,49,0.88); color: var(--text); font-size: 11px; font-weight: 700; cursor: pointer; }
+
+    /* Taskbar */
+    .taskbar { position: absolute; left: 0; right: 0; bottom: 0; height: 40px; background: rgba(11,16,32,0.92); border-top: 1px solid var(--border); display: flex; align-items: center; gap: 6px; padding: 0 10px; z-index: 22; }
+    .task-item { font-size: 11px; padding: 4px 8px; border-radius: 6px; background: var(--panel-2); border: 1px solid var(--border); }
+
+    @media (max-width: 680px) {
+      .icons { grid-template-columns: 72px; }
+      .win-layer { left: 92px; }
+    }
+  </style>
+</head>
+<body>
+  <!-- Login & TeraBox Connect -->
+  <section id="loginScreen" class="screen active">
+    <div class="card">
+      <div class="badge">CloudWin 11 • One-Time Account Install</div>
+      <h1>CloudWin 11 Login</h1>
+      <p class="sub">अपने अकाउंट और TeraBox अकाउंट से जुड़ें। एक बार इंस्टॉल होने के बाद किसी भी फ़ोन से दोबारा डाउनलोड नहीं होगा।</p>
+
+      <label for="wsUrl">Backend WebSocket URL</label>
+      <input id="wsUrl" type="text" placeholder="wss://your-service.onrender.com/ws" />
+
+      <label for="accountInput">Account / TeraBox ID</label>
+      <input id="accountInput" type="text" placeholder="उदाहरण: kiran.terabox" autocomplete="username" />
+
+      <label for="deviceModelInput">Device / CPU Hint (Optional)</label>
+      <input id="deviceModelInput" type="text" placeholder="उदाहरण: Snapdragon 8 Gen 2 / 8GB" />
+
+      <button id="connectBtn" class="btn">Connect TeraBox &amp; Boot Windows 11</button>
+
+      <div id="loginStatus" class="status-box">तैयार: अपना अकाउंट डालकर Connect दबाएं।</div>
+      <div id="progressWrap" class="progress-wrap"><div id="progressBar" class="progress-bar"></div></div>
+    </div>
+  </section>
+
+  <!-- Windows 11 Workspace -->
+  <section id="workScreen" class="screen">
+    <header class="topbar">
+      <span id="connPill" class="pill ok">Mounted</span>
+      <span id="pingPill" class="pill">Ping: -- ms</span>
+      <span id="pcPill" class="pill">PC: --</span>
+      <button id="togglePadBtn" class="tbtn">Gamepad</button>
+      <button id="kbBtn" class="tbtn">Keyboard</button>
+      <button id="winBtn" class="tbtn">Win</button>
+      <button id="taskBtn" class="tbtn">Task Mgr</button>
+      <button id="logoutBtn" class="tbtn danger">Logout</button>
+    </header>
+
+    <div id="desktop" class="desktop">
+      <div class="icons">
+        <div class="icon-tile" data-app="youtube"><div class="icon-badge" style="color:#ff5252;">YT</div><span>YouTube</span></div>
+        <div class="icon-tile" data-app="browser"><div class="icon-badge" style="color:#38bdf8;">WEB</div><span>Browser</span></div>
+        <div class="icon-tile" data-app="file_explorer"><div class="icon-badge" style="color:#facc15;">TB</div><span>TeraBox Files</span></div>
+        <div class="icon-tile" data-app="settings"><div class="icon-badge" style="color:#a78bfa;">SYS</div><span>System / About</span></div>
+        <div class="icon-tile" data-app="notepad"><div class="icon-badge" style="color:#34d399;">TXT</div><span>Notepad</span></div>
+        <div class="icon-tile" data-app="calculator"><div class="icon-badge" style="color:#fb923c;">CALC</div><span>Calculator</span></div>
+      </div>
+
+      <div id="winLayer" class="win-layer">
+        <div class="win">
+          <div class="win-head">
+            <span id="activeWinTitle">Windows 11 Workspace — YouTube &amp; Cloud</span>
+            <span id="cloudMeta" style="color:var(--muted);font-weight:400;">TeraBox Ready</span>
+          </div>
+          <div id="winBody" class="win-body">
+            <div class="yt-bar">
+              <input id="ytSearchInput" type="text" placeholder="YouTube खोजें या लिंक डालें (उदाहरण: music, phonk, या https://youtu.be/...)" />
+              <button id="ytGoBtn">Open</button>
+            </div>
+            <iframe id="ytFrame" src="https://www.youtube.com/embed?listType=search&list=music&playsinline=1" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen></iframe>
+            <div id="sysSpecsBox" style="margin-top:8px;color:var(--muted);"></div>
+          </div>
+        </div>
+      </div>
+
+      <div id="padLayer" class="pad-layer">
+        <div id="stickZone" class="stick-zone"><div id="stickKnob" class="stick-knob"></div></div>
+        <div class="action-btns">
+          <button class="gbtn" data-gbtn="FIRE">FIRE</button>
+          <button class="gbtn" data-gbtn="JUMP">JUMP</button>
+          <button class="gbtn" data-gbtn="CROUCH">CROUCH</button>
+          <button class="gbtn" data-gbtn="AIM">AIM</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="cursor"></div>
+    <input id="hiddenKbInput" type="text" style="position:fixed;opacity:0;pointer-events:none;" />
+
+    <footer id="taskbar" class="taskbar">
+      <span class="task-item">Win 11</span>
+      <span id="taskWindows" class="task-item">Windows: 1</span>
+    </footer>
+  </section>
+
+  <script>
+    (function () {
+      const defaultWs = (location.protocol === "https:" ? "wss://" : "ws://") + location.host + "/ws";
+      const wsUrlEl = document.getElementById("wsUrl");
+      const accEl = document.getElementById("accountInput");
+      const hintEl = document.getElementById("deviceModelInput");
+      const connectBtn = document.getElementById("connectBtn");
+      const loginStatus = document.getElementById("loginStatus");
+      const progressWrap = document.getElementById("progressWrap");
+      const progressBar = document.getElementById("progressBar");
+      const loginScreen = document.getElementById("loginScreen");
+      const workScreen = document.getElementById("workScreen");
+      const connPill = document.getElementById("connPill");
+      const pingPill = document.getElementById("pingPill");
+      const pcPill = document.getElementById("pcPill");
+      const sysSpecsBox = document.getElementById("sysSpecsBox");
+      const cloudMeta = document.getElementById("cloudMeta");
+      const activeWinTitle = document.getElementById("activeWinTitle");
+      const ytFrame = document.getElementById("ytFrame");
+      const ytSearchInput = document.getElementById("ytSearchInput");
+      const cursorEl = document.getElementById("cursor");
+      const desktopEl = document.getElementById("desktop");
+      const hiddenKb = document.getElementById("hiddenKbInput");
+      const padLayer = document.getElementById("padLayer");
+      const stickZone = document.getElementById("stickZone");
+      const stickKnob = document.getElementById("stickKnob");
+      const taskWindows = document.getElementById("taskWindows");
+
+      wsUrlEl.value = localStorage.getItem("cw_ws") || defaultWs;
+      accEl.value = localStorage.getItem("cw_acc") || "";
+      hintEl.value = localStorage.getItem("cw_hint") || "";
+
+      let ws = null;
+      let manualClose = false;
+      let reconnectTimer = null;
+      let pingTimer = null;
+      let lastPingSent = 0;
+
+      // Anti-lag coalesced rendering & input state
+      let rafId = null;
+      let cursorX = window.innerWidth * 0.5;
+      let cursorY = window.innerHeight * 0.5;
+      let cursorDirty = true;
+      let lastMoveSent = 0;
+      let lastMovePos = { x: -9999, y: -9999 };
+      let lastStickSent = 0;
+
+      function setLoginMsg(msg, pct = null) {
+        loginStatus.textContent = msg;
+        if (pct !== null) {
+          progressWrap.style.display = "block";
+          progressBar.style.width = Math.max(0, Math.min(100, pct)) + "%";
+        }
+      }
+
+      function detectMobileSpecs() {
+        let ramGB = navigator.deviceMemory || 4;
+        let cpuLabel = hintEl.value.trim() || navigator.userAgent;
+        let cores = navigator.hardwareConcurrency || 4;
+        try {
+          if (window.AndroidBridge && typeof window.AndroidBridge.getDeviceRAM === "function") {
+            const r = parseFloat(window.AndroidBridge.getDeviceRAM());
+            if (!isNaN(r) && r > 0) ramGB = r > 64 ? +(r / 1024).toFixed(2) : r;
+          }
+          if (window.AndroidBridge && typeof window.AndroidBridge.getDeviceCPU === "function") {
+            const c = window.AndroidBridge.getDeviceCPU();
+            if (c) cpuLabel = hintEl.value.trim() ? (hintEl.value.trim() + " / " + c) : String(c);
+          }
+        } catch (_) {}
+        return {
+          ramGB,
+          cpu: cpuLabel,
+          cores,
+          screen: {
+            width: window.screen.width || window.innerWidth,
+            height: window.screen.height || window.innerHeight,
+            dpr: window.devicePixelRatio || 1,
+            refreshRate: 60
+          }
+        };
+      }
+
+      function sendJson(obj) {
+        if (ws && ws.readyState === WebSocket.OPEN) {
+          ws.send(JSON.stringify(obj));
+        }
+      }
+
+      // Throttled MOUSE_MOVE sender (~30fps max, skip unchanged)
+      function queueMouseMove(x, y) {
+        cursorX = x;
+        cursorY = y;
+        cursorDirty = true;
+        const now = performance.now();
+        if (now - lastMoveSent >= 32 && (Math.abs(x - lastMovePos.x) >= 2 || Math.abs(y - lastMovePos.y) >= 2)) {
+          lastMoveSent = now;
+          lastMovePos = { x, y };
+          sendJson({ type: "MOUSE_MOVE", x: Math.round(x), y: Math.round(y) });
+        }
+      }
+
+      // requestAnimationFrame loop for smooth zero-jank UI/cursor updates
+      function rafLoop() {
+        if (cursorDirty) {
+          cursorEl.style.transform = `translate3d(${cursorX}px, ${cursorY}px, 0) translate(-50%, -50%)`;
+          cursorDirty = false;
+        }
+        rafId = requestAnimationFrame(rafLoop);
+      }
+      rafId = requestAnimationFrame(rafLoop);
+
+      function startPing() {
+        stopPing();
+        pingTimer = setInterval(() => {
+          if (ws && ws.readyState === WebSocket.OPEN) {
+            lastPingSent = performance.now();
+            sendJson({ type: "PING", t: Date.now() });
+          }
+        }, 2500);
+      }
+
+      function stopPing() {
+        if (pingTimer) { clearInterval(pingTimer); pingTimer = null; }
+      }
+
+      function showWorkspace(msg) {
+        loginScreen.classList.remove("active");
+        workScreen.classList.add("active");
+        connPill.textContent = "Mounted";
+        connPill.classList.add("ok");
+        if (msg) activeWinTitle.textContent = msg;
+      }
+
+      function handleServerMessage(msg) {
+        const type = msg.type;
+        if (type === "PONG") {
+          const rtt = lastPingSent ? Math.round(performance.now() - lastPingSent) : 0;
+          pingPill.textContent = `Ping: ${rtt} ms`;
+          return;
+        }
+        if (type === "ALREADY_INSTALLED") {
+          setLoginMsg("पहले से इंस्टॉल है — दोबारा डाउनलोड नहीं होगा। वर्कस्पेस खोल रहे हैं...", 100);
+          return;
+        }
+        if (type === "INSTALL_REQUIRED" || type === "INSTALL_IN_PROGRESS") {
+          const accKey = (msg.account || accEl.value.trim()).toLowerCase();
+          try {
+            const savedRaw = localStorage.getItem("cw_saved_state_" + accKey);
+            if (savedRaw) {
+              const savedObj = JSON.parse(savedRaw);
+              if (savedObj && savedObj.installed) {
+                setLoginMsg("पुराना TeraBox इंस्टॉल बैकअप से रीस्टोर हो रहा है...", 90);
+                sendJson({ type: "RESTORE_STATE", accountState: savedObj });
+                return;
+              }
+            }
+          } catch (_) {}
+          setLoginMsg("TeraBox पर One-Time Windows 11 इंस्टॉल हो रहा है...", msg.progress || 10);
+          return;
+        }
+        if (type === "INSTALL_STATUS") {
+          setLoginMsg(`इंस्टॉल जारी (${msg.stage || "setup"}): ${msg.progress || 0}%`, msg.progress || 0);
+          return;
+        }
+        if (type === "INSTALL_DONE" || type === "MOUNTED") {
+          const accKey = (msg.account || accEl.value.trim()).toLowerCase();
+          if (accKey) {
+            try {
+              localStorage.setItem("cw_saved_state_" + accKey, JSON.stringify({
+                installed: true,
+                installedAt: msg.installedAt || Date.now(),
+                version: msg.version || "Windows 11",
+                cloud: msg.cloud || {},
+                workspace: msg.workspace || { windows: [] }
+              }));
+            } catch (_) {}
+          }
+          const pc = msg.pcSpecs || {};
+          const mob = msg.mobileSpecs || {};
+          const cld = msg.cloud || {};
+          pcPill.textContent = `PC: ${pc.cpuTier || "Ryzen"} (${pc.ramGB || 2}GB alloc)`;
+          cloudMeta.textContent = `TeraBox: ${cld.root || "/CloudWin11"}`;
+          sysSpecsBox.textContent =
+            `Mapped PC Specs: ${pc.cpu || "AMD Ryzen-class"} | RAM Allocated: ${pc.ramGB || "--"} GB | ` +
+            `Mobile Compute: ${mob.cpu || "--"} (${mob.ramGB || "--"} GB) | Cloud Storage: ${cld.root || "TeraBox"}`;
+          if (Array.isArray(msg.workspace?.windows)) {
+            taskWindows.textContent = `Windows: ${Math.max(1, msg.workspace.windows.length)}`;
+          }
+          showWorkspace(`Windows 11 — ${msg.account || accEl.value.trim()}`);
+          return;
+        }
+        if (type === "LAUNCH_RESULT") {
+          const w = msg.window || {};
+          activeWinTitle.textContent = `Windows 11 — ${w.title || w.app || "App"}`;
+          if (Array.isArray(msg.windows)) {
+            taskWindows.textContent = `Windows: ${Math.max(1, msg.windows.length)}`;
+          }
+          if (w.app === "youtube") {
+            const targetUrl = w.embedUrl || w.url || "https://www.youtube.com/embed?listType=search&list=music&playsinline=1";
+            ytFrame.src = targetUrl;
+          } else if (w.kind === "web" && w.url) {
+            ytFrame.src = w.url;
+          } else {
+            sysSpecsBox.textContent = `Opened [${w.title || w.app}] on account ${accEl.value.trim()} using mobile CPU/RAM & TeraBox storage.`;
+          }
+          return;
+        }
+        if (type === "LOGGED_OUT") {
+          manualClose = true;
+          stopPing();
+          if (ws) ws.close();
+          workScreen.classList.remove("active");
+          loginScreen.classList.add("active");
+          setLoginMsg("लॉगआउट हो गया।");
+        }
+      }
+
+      function connectWs() {
+        const url = wsUrlEl.value.trim();
+        const account = accEl.value.trim();
+        if (!url || !account) {
+          setLoginMsg("कृपया WebSocket URL और Account / TeraBox ID भरें।");
+          return;
+        }
+        localStorage.setItem("cw_ws", url);
+        localStorage.setItem("cw_acc", account);
+        localStorage.setItem("cw_hint", hintEl.value.trim());
+
+        manualClose = false;
+        connectBtn.disabled = true;
+        setLoginMsg("सर्वर से जुड़ रहे हैं...");
+
+        if (ws) { try { ws.close(); } catch (_) {} }
+        ws = new WebSocket(url);
+
+        ws.onopen = () => {
+          connectBtn.disabled = false;
+          setLoginMsg("TeraBox अकाउंट और One-Time Install स्टेट जांच रहे हैं...", 5);
+          startPing();
+          sendJson({
+            type: "AUTH_MOUNT",
+            account,
+            teraboxAccount: account,
+            teraboxConnected: true,
+            oneTimeInstall: true,
+            autoInstall: true,
+            mobileSpecs: detectMobileSpecs()
+          });
+        };
+
+        ws.onmessage = (ev) => {
+          try { handleServerMessage(JSON.parse(ev.data)); } catch (_) {}
+        };
+
+        ws.onclose = () => {
+          connectBtn.disabled = false;
+          stopPing();
+          connPill.textContent = "Reconnecting...";
+          connPill.classList.remove("ok");
+          if (!manualClose) {
+            clearTimeout(reconnectTimer);
+            reconnectTimer = setTimeout(connectWs, 2000);
+          }
+        };
+
+        ws.onerror = () => {
+          connectBtn.disabled = false;
+          setLoginMsg("कनेक्शन में समस्या आई। URL या सर्वर स्टेटस जांचें।");
+        };
+      }
+
+      connectBtn.addEventListener("click", connectWs);
+
+      // Desktop pointer & click
+      desktopEl.addEventListener("pointermove", (e) => {
+        queueMouseMove(e.clientX, e.clientY);
+      }, { passive: true });
+
+      desktopEl.addEventListener("click", (e) => {
+        if (e.target.closest(".icon-tile, .win, .pad-layer, .topbar, .taskbar")) return;
+        sendJson({ type: "MOUSE_CLICK", x: Math.round(e.clientX), y: Math.round(e.clientY), button: "left", action: "click" });
+      });
+
+      // App tiles including YouTube
+      document.querySelectorAll(".icon-tile").forEach((tile) => {
+        tile.addEventListener("click", () => {
+          const app = tile.getAttribute("data-app");
+          if (app === "youtube") {
+            const q = ytSearchInput.value.trim();
+            if (q && /^https?:\/\//i.test(q)) {
+              sendJson({ type: "OPEN_URL", url: q });
+            } else {
+              sendJson({ type: "LAUNCH_APP", app: "youtube", query: q || undefined });
+            }
+          } else {
+            sendJson({ type: "LAUNCH_APP", app });
+          }
+        });
+      });
+
+      document.getElementById("ytGoBtn").addEventListener("click", () => {
+        const val = ytSearchInput.value.trim();
+        if (!val) {
+          sendJson({ type: "LAUNCH_APP", app: "youtube" });
+          return;
+        }
+        if (/^https?:\/\//i.test(val) || val.includes("youtu.be") || val.includes("youtube.com")) {
+          sendJson({ type: "OPEN_URL", url: val });
+        } else {
+          sendJson({ type: "LAUNCH_APP", app: "youtube", query: val });
+        }
+      });
+
+      // Keyboard & shortcuts
+      document.getElementById("kbBtn").addEventListener("click", () => {
+        hiddenKb.style.pointerEvents = "auto";
+        hiddenKb.focus();
+        setTimeout(() => { hiddenKb.style.pointerEvents = "none"; }, 2500);
+      });
+      hiddenKb.addEventListener("keydown", (e) => {
+        sendJson({ type: "KEY_EVENT", key: e.key, code: e.code, action: "down" });
+      });
+      document.getElementById("winBtn").addEventListener("click", () => sendJson({ type: "SHORTCUT", name: "start" }));
+      document.getElementById("taskBtn").addEventListener("click", () => sendJson({ type: "SHORTCUT", name: "task_manager" }));
+
+      // Gamepad overlay + throttled joystick
+      document.getElementById("togglePadBtn").addEventListener("click", (e) => {
+        padLayer.classList.toggle("show");
+        e.currentTarget.classList.toggle("active");
+      });
+
+      function updateStick(clientX, clientY, active = true) {
+        const rect = stickZone.getBoundingClientRect();
+        const cx = rect.left + rect.width / 2;
+        const cy = rect.top + rect.height / 2;
+        const maxR = rect.width * 0.36;
+        let dx = clientX - cx;
+        let dy = clientY - cy;
+        const dist = Math.hypot(dx, dy);
+        if (dist > maxR && dist > 0) {
+          dx = (dx / dist) * maxR;
+          dy = (dy / dist) * maxR;
+        }
+        stickKnob.style.transform = `translate(calc(-50% + ${dx.toFixed(1)}px), calc(-50% + ${dy.toFixed(1)}px))`;
+        const now = performance.now();
+        if (!active || now - lastStickSent >= 32) {
+          lastStickSent = now;
+          sendJson({
+            type: "JOYSTICK",
+            stick: "left",
+            active,
+            x: +(dx / maxR).toFixed(3),
+            y: +(dy / maxR).toFixed(3)
+          });
+        }
+      }
+
+      stickZone.addEventListener("pointerdown", (e) => { stickZone.setPointerCapture(e.pointerId); updateStick(e.clientX, e.clientY, true); });
+      stickZone.addEventListener("pointermove", (e) => { if (stickZone.hasPointerCapture(e.pointerId)) updateStick(e.clientX, e.clientY, true); }, { passive: true });
+      stickZone.addEventListener("pointerup", () => { stickKnob.style.transform = "translate(-50%, -50%)"; sendJson({ type: "JOYSTICK", stick: "left", active: false, x: 0, y: 0 }); });
+      stickZone.addEventListener("pointercancel", () => { stickKnob.style.transform = "translate(-50%, -50%)"; sendJson({ type: "JOYSTICK", stick: "left", active: false, x: 0, y: 0 }); });
+
+      document.querySelectorAll(".gbtn").forEach((b) => {
+        const btnName = b.getAttribute("data-gbtn");
+        b.addEventListener("pointerdown", () => sendJson({ type: "GAME_BTN", button: btnName, pressed: true }));
+        b.addEventListener("pointerup", () => sendJson({ type: "GAME_BTN", button: btnName, pressed: false }));
+        b.addEventListener("pointercancel", () => sendJson({ type: "GAME_BTN", button: btnName, pressed: false }));
+      });
+
+      document.getElementById("logoutBtn").addEventListener("click", () => {
+        sendJson({ type: "LOGOUT" });
+      });
+    })();
+  </script>
+</body>
+</html>
